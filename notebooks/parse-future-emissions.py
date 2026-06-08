@@ -5,7 +5,7 @@
 #       extension: .py
 #       format_name: percent
 #       format_version: '1.3'
-#       jupytext_version: 1.19.1
+#       jupytext_version: 1.19.3
 #   kernelspec:
 #     display_name: Python 3 (ipykernel)
 #     language: python
@@ -98,9 +98,12 @@ future_emissions_renamed_reunited
 future_emissions_renamed_reunited_dedafted = future_emissions_renamed_reunited.copy()
 
 for var_dedaft in ['CO2 FFI', 'CO2 AFOLU', 'N2O']:
-    future_emissions_renamed_reunited_dedafted.loc[future_emissions_renamed_reunited.variable == var_dedaft, '1750.0':] = (
-        future_emissions_renamed_reunited.loc[future_emissions_renamed_reunited.variable == var_dedaft, '1750.0':]
+    future_emissions_renamed_reunited_dedafted.loc[future_emissions_renamed_reunited.variable == var_dedaft, '1750':] = (
+        future_emissions_renamed_reunited.loc[future_emissions_renamed_reunited.variable == var_dedaft, '1750':]
     ) / 1000
+
+# %%
+future_emissions_renamed_reunited.columns
 
 # %%
 future_emissions_renamed_reunited_dedafted.loc[future_emissions_renamed_reunited_dedafted.variable == 'CO2 FFI']
