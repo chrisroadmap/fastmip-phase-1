@@ -15,7 +15,7 @@
 # %% [markdown]
 # # Make nice input files for fair
 #
-# ScenarioMIP scenarios 1750-2500, email from Marit Sandstad 21.03.2026
+# ScenarioMIP scenarios 1750-2500, email from Marit Sandstad 21.03.2026, updated 25.03.2026
 
 # %%
 import os
