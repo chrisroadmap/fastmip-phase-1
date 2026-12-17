@@ -5,7 +5,7 @@
 #       extension: .py
 #       format_name: percent
 #       format_version: '1.3'
-#       jupytext_version: 1.19.1
+#       jupytext_version: 1.19.8
 #   kernelspec:
 #     display_name: Python 3 (ipykernel)
 #     language: python
@@ -23,18 +23,6 @@ import xarray as xr
 from fair import FAIR
 from fair.interface import fill, initialise
 from fair.io import read_properties
-
-# %%
-# historical = pd.read_csv('../data/emissions/historical_emissions_1750-2023_cmip7.csv')
-
-# %%
-# historical.loc[historical.variable=='Halon-1202'].index
-
-# %%
-# historical = historical.drop(index=historical.loc[historical.variable=='Halon-1202'].index)
-
-# %%
-# emitted_species = list(historical.variable.values)
 
 # %%
 future = pd.read_csv('../output/future_emissions_cleaned.csv')
@@ -117,9 +105,6 @@ f.allocate()
 # %%
 for scenario in scenarios:
     for specie in emitted_species:
-        # f.emissions.loc[dict(timepoints=np.arange(1750.5, 2024), scenario=scenario, specie=specie)] = (
-        #     historical.loc[historical.variable==specie, '1750':].T
-        # )
         f.emissions.loc[dict(timepoints=np.arange(1750.5, 2501), scenario=scenario, specie=specie)] = (
             future.loc[(future.variable==specie) & (future.scenario==scenario), '1750.0':].T
         )
@@ -170,35 +155,11 @@ weights = xr.DataArray(
     dims=f.temperature.sel(layer=0).dims, 
     coords=f.temperature.sel(layer=0).coords
 )
-# output[..., ivolc] = (
-#     f.temperature.sel(layer=0) - f.temperature.sel(layer=0).weighted(weights).mean(dim="timebounds")
-# ).sel(scenario='ssp245', timebounds=np.arange(1850, 2102))
 temperature_baseline_1850_1900 = (
     f.temperature.sel(layer=0) - f.temperature.sel(layer=0).weighted(weights).mean(dim="timebounds")
 )
 
 # %%
-weights = np.zeros((752, n_scen, 841))
-weights[254, :, :] = 0.5
-weights[254:274, :, :] = 1
-weights[274, :, :] = 0.5
-weights = xr.DataArray(
-    weights, 
-    dims=f.temperature.sel(layer=0).dims, 
-    coords=f.temperature.sel(layer=0).coords
-)
-# output[..., ivolc] = (
-#     f.temperature.sel(layer=0) - f.temperature.sel(layer=0).weighted(weights).mean(dim="timebounds")
-# ).sel(scenario='ssp245', timebounds=np.arange(1850, 2102))
-temperature_baseline_2004_2023 = (
-    f.temperature.sel(layer=0) - f.temperature.sel(layer=0).weighted(weights).mean(dim="timebounds")
-) + 1.05
-
-# %%
-temperature_baseline_2004_2023
-
-# %%
-pl.plot(temperature_baseline_2004_2023.median(dim="config"))
 pl.plot(temperature_baseline_1850_1900.median(dim="config"))
 
 # %%
@@ -223,23 +184,6 @@ pl.plot(f.temperature.sel(layer=0, config=valid_all[0]))
 
 # %%
 pl.plot(temperature_baseline_1850_1900.sel(scenario=scenarios[0]));
-
-# %%
-pl.plot(temperature_baseline_2004_2023.sel(scenario=scenarios[0]));
-
-# %%
-[f'Climate Assessment|Surface Temperature (GSAT)|ensemble member {config} [fair-2.2.4 cal-1.6.0]' for config in valid_all]
-
-# %%
-# index = pd.MultiIndex.from_product(
-#     [
-#         scenarios,
-#         ['World'],
-#         [f'Climate Assessment|Surface Temperature (GSAT)|ensemble member {config} [fair-2.2.4 cal-1.6.0]' for config in valid_all],
-#         ['K']
-#     ],
-#     names=["scenario", "region", "variable", "unit"]
-# )
 
 # %%
 mod_scens = future.loc[0::55, "model":"scenario"].values
@@ -269,25 +213,26 @@ for scenario in scenarios:
             config,
             'fair-2.2.4',
             '1.6.0-full',
+            '1850-1900 mean zero',
         )
         mi.append(ix)
 
 # %%
-index = pd.MultiIndex.from_tuples(mi, names=['model', 'scenario', 'region', 'variable', 'unit', 'ensemble_member', 'climate_model', 'calibration'])
+index = pd.MultiIndex.from_tuples(mi, names=['model', 'scenario', 'region', 'variable', 'unit', 'ensemble_member', 'climate_model', 'calibration', 'baseline'])
 
 # %%
-temp_out_data = np.ones((652, 841*n_scen))*np.nan
+temp_out_data = np.ones((752, 841*n_scen))*np.nan
 irow = 0
 for scenario in scenarios:
     # for config in valid_all:
-    temp_out_data[:, irow:irow+841] = temperature_baseline_2004_2023.sel(scenario=scenario, config=valid_all, timebounds=np.arange(1850, 2502))
+    temp_out_data[:, irow:irow+841] = temperature_baseline_1850_1900.sel(scenario=scenario, config=valid_all)
     irow = irow + 841
 
 # %%
 temp_out_data
 
 # %%
-temp_out = pd.DataFrame(temp_out_data.T, index=index, columns=np.arange(1850, 2502))
+temp_out = pd.DataFrame(temp_out_data.T, index=index, columns=np.arange(1750, 2502))
 
 # %%
 temp_out
@@ -305,22 +250,23 @@ for scenario in scenarios:
             config,
             'fair-2.2.4',
             '1.6.0-full',
+            '1750 zero',
         )
         mi.append(ix)
 
 # %%
-index = pd.MultiIndex.from_tuples(mi, names=['model', 'scenario', 'region', 'variable', 'unit', 'ensemble_member', 'climate_model', 'calibration'])
+index = pd.MultiIndex.from_tuples(mi, names=['model', 'scenario', 'region', 'variable', 'unit', 'ensemble_member', 'climate_model', 'calibration', 'baseline'])
 
 # %%
-forcing_out_data = np.ones((652, 841*n_scen))*np.nan
+forcing_out_data = np.ones((752, 841*n_scen))*np.nan
 irow = 0
 for scenario in scenarios:
     # for config in valid_all:
-    forcing_out_data[:, irow:irow+841] = f.forcing_sum.sel(scenario=scenario, config=valid_all, timebounds=np.arange(1850, 2502))
+    forcing_out_data[:, irow:irow+841] = f.forcing_sum.sel(scenario=scenario, config=valid_all)
     irow = irow + 841
 
 # %%
-forcing_out = pd.DataFrame(forcing_out_data.T, index=index, columns=np.arange(1850, 2502))
+forcing_out = pd.DataFrame(forcing_out_data.T, index=index, columns=np.arange(1750, 2502))
 
 # %%
 forcing_out
@@ -338,335 +284,19 @@ for scenario in scenarios:
             config,
             'fair-2.2.4',
             '1.6.0-full',
+            '1750 zero',
         )
         mi.append(ix)
 
-index = pd.MultiIndex.from_tuples(mi, names=['model', 'scenario', 'region', 'variable', 'unit', 'ensemble_member', 'climate_model', 'calibration'])
-toa_out_data = np.ones((652, 841*n_scen))*np.nan
+index = pd.MultiIndex.from_tuples(mi, names=['model', 'scenario', 'region', 'variable', 'unit', 'ensemble_member', 'climate_model', 'calibration', 'baseline'])
+toa_out_data = np.ones((752, 841*n_scen))*np.nan
 irow = 0
 for scenario in scenarios:
     # for config in valid_all:
-    toa_out_data[:, irow:irow+841] = f.toa_imbalance.sel(scenario=scenario, config=valid_all, timebounds=np.arange(1850, 2502))
+    toa_out_data[:, irow:irow+841] = f.toa_imbalance.sel(scenario=scenario, config=valid_all, timebounds=np.arange(1750, 2502))
     irow = irow + 841
-toa_out = pd.DataFrame(toa_out_data.T, index=index, columns=np.arange(1850, 2502))
+toa_out = pd.DataFrame(toa_out_data.T, index=index, columns=np.arange(1750, 2502))
 toa_out
-
-# %%
-greenhouse_gases = [
-    'CO2',
-    'CH4',
-    'N2O',
-    'Sulfur',
-    'BC',
-    'OC',
-    'NH3',
-    'NOx',
-    'VOC',
-    'CO',
-    'CFC-11',
-    'CFC-12',
-    'CFC-113',
-    'CFC-114',
-    'CFC-115',
-    'HCFC-22',
-    'HCFC-141b',
-    'HCFC-142b',
-    'CCl4',
-    'CHCl3',
-    'CH2Cl2',
-    'CH3Cl',
-    'CH3CCl3',
-    'CH3Br',
-    'Halon-1211',
-    'Halon-1301',
-    'Halon-2402',
-    'CF4',
-    'C2F6',
-    'C3F8',
-    'c-C4F8',
-    'C4F10',
-    'C5F12',
-    'C6F14',
-    'C7F16',
-    'C8F18',
-    'NF3',
-    'SF6',
-    'SO2F2',
-    'HFC-125',
-    'HFC-134a',
-    'HFC-143a',
-    'HFC-152a',
-    'HFC-227ea',
-    'HFC-23',
-    'HFC-236fa',
-    'HFC-245fa',
-    'HFC-32',
-    'HFC-365mfc',
-    'HFC-4310mee',
-]
-
-# %%
-mi = []
-for scenario in scenarios:
-    for config in valid_all:
-        ix = (
-            scen_mods[scenario], 
-            scenario, 
-            'World', 
-            'Climate Assessment|Effective Radiative Forcing|Anthropogenic|Greenhouse Gases',
-            'W/m2',
-            config,
-            'fair-2.2.4',
-            '1.6.0-full',
-        )
-        mi.append(ix)
-
-index = pd.MultiIndex.from_tuples(mi, names=['model', 'scenario', 'region', 'variable', 'unit', 'ensemble_member', 'climate_model', 'calibration'])
-forcing_ghg_out_data = np.ones((652, 841*n_scen))*np.nan
-irow = 0
-for scenario in scenarios:
-    # for config in valid_all:
-    forcing_ghg_out_data[:, irow:irow+841] = f.forcing.sel(scenario=scenario, specie=greenhouse_gases, config=valid_all, timebounds=np.arange(1850, 2502)).sum(dim='specie')
-    irow = irow + 841
-
-# %%
-forcing_ghg_out = pd.DataFrame(forcing_ghg_out_data.T, index=index, columns=np.arange(1850, 2502))
-forcing_ghg_out
-
-# %%
-aerosols = [
-    'Aerosol-radiation interactions',
-    'Aerosol-cloud interactions'
-]
-
-# %%
-mi = []
-for scenario in scenarios:
-    for config in valid_all:
-        ix = (
-            scen_mods[scenario], 
-            scenario, 
-            'World', 
-            'Climate Assessment|Effective Radiative Forcing|Anthropogenic|Aerosols',
-            'W/m2',
-            config,
-            'fair-2.2.4',
-            '1.6.0-full',
-        )
-        mi.append(ix)
-
-index = pd.MultiIndex.from_tuples(mi, names=['model', 'scenario', 'region', 'variable', 'unit', 'ensemble_member', 'climate_model', 'calibration'])
-forcing_aerosols_out_data = np.ones((652, 841*n_scen))*np.nan
-irow = 0
-for scenario in scenarios:
-    # for config in valid_all:
-    forcing_aerosols_out_data[:, irow:irow+841] = f.forcing.sel(scenario=scenario, specie=aerosols, config=valid_all, timebounds=np.arange(1850, 2502)).sum(dim='specie')
-    irow = irow + 841
-
-forcing_aerosols_out = pd.DataFrame(forcing_aerosols_out_data.T, index=index, columns=np.arange(1850, 2502))
-forcing_aerosols_out
-
-# %%
-natural = [
-    'Solar',
-    'Volcanic'
-]
-
-# %%
-mi = []
-for scenario in scenarios:
-    for config in valid_all:
-        ix = (
-            scen_mods[scenario], 
-            scenario, 
-            'World', 
-            'Climate Assessment|Effective Radiative Forcing|Natural',
-            'W/m2',
-            config,
-            'fair-2.2.4',
-            '1.6.0-full',
-        )
-        mi.append(ix)
-
-index = pd.MultiIndex.from_tuples(mi, names=['model', 'scenario', 'region', 'variable', 'unit', 'ensemble_member', 'climate_model', 'calibration'])
-forcing_natural_out_data = np.ones((652, 841*n_scen))*np.nan
-irow = 0
-for scenario in scenarios:
-    # for config in valid_all:
-    forcing_natural_out_data[:, irow:irow+841] = f.forcing.sel(scenario=scenario, specie=natural, config=valid_all, timebounds=np.arange(1850, 2502)).sum(dim='specie')
-    irow = irow + 841
-
-forcing_natural_out = pd.DataFrame(forcing_natural_out_data.T, index=index, columns=np.arange(1850, 2502))
-forcing_natural_out
-
-# %%
-mi = []
-for scenario in scenarios:
-    for config in valid_all:
-        ix = (
-            scen_mods[scenario], 
-            scenario, 
-            'World', 
-            'Climate Assessment|Concentration|CO2',
-            'ppm',
-            config,
-            'fair-2.2.4',
-            '1.6.0-full',
-        )
-        mi.append(ix)
-
-index = pd.MultiIndex.from_tuples(mi, names=['model', 'scenario', 'region', 'variable', 'unit', 'ensemble_member', 'climate_model', 'calibration'])
-concentration_co2_out_data = np.ones((652, 841*n_scen))*np.nan
-irow = 0
-for scenario in scenarios:
-    # for config in valid_all:
-    concentration_co2_out_data[:, irow:irow+841] = f.concentration.sel(scenario=scenario, specie='CO2', config=valid_all, timebounds=np.arange(1850, 2502))
-    irow = irow + 841
-
-concentration_co2_out = pd.DataFrame(concentration_co2_out_data.T, index=index, columns=np.arange(1850, 2502))
-concentration_co2_out
-
-# %%
-mi = []
-for scenario in scenarios:
-    for config in valid_all:
-        ix = (
-            scen_mods[scenario], 
-            scenario, 
-            'World', 
-            'Climate Assessment|Effective Radiative Forcing|Natural|Solar',
-            'W/m2',
-            config,
-            'fair-2.2.4',
-            '1.6.0-full',
-        )
-        mi.append(ix)
-
-index = pd.MultiIndex.from_tuples(mi, names=['model', 'scenario', 'region', 'variable', 'unit', 'ensemble_member', 'climate_model', 'calibration'])
-forcing_solar_out_data = np.ones((652, 841*n_scen))*np.nan
-irow = 0
-for scenario in scenarios:
-    # for config in valid_all:
-    forcing_solar_out_data[:, irow:irow+841] = f.forcing.sel(scenario=scenario, specie="Solar", config=valid_all, timebounds=np.arange(1850, 2502))
-    irow = irow + 841
-
-forcing_solar_out = pd.DataFrame(forcing_solar_out_data.T, index=index, columns=np.arange(1850, 2502))
-forcing_solar_out
-
-# %%
-mi = []
-for scenario in scenarios:
-    for config in valid_all:
-        ix = (
-            scen_mods[scenario], 
-            scenario, 
-            'World', 
-            'Climate Assessment|Effective Radiative Forcing|Natural|Volcanic',
-            'W/m2',
-            config,
-            'fair-2.2.4',
-            '1.6.0-full',
-        )
-        mi.append(ix)
-
-index = pd.MultiIndex.from_tuples(mi, names=['model', 'scenario', 'region', 'variable', 'unit', 'ensemble_member', 'climate_model', 'calibration'])
-forcing_volcanic_out_data = np.ones((652, 841*n_scen))*np.nan
-irow = 0
-for scenario in scenarios:
-    # for config in valid_all:
-    forcing_volcanic_out_data[:, irow:irow+841] = f.forcing.sel(scenario=scenario, specie="Volcanic", config=valid_all, timebounds=np.arange(1850, 2502))
-    irow = irow + 841
-
-forcing_volcanic_out = pd.DataFrame(forcing_volcanic_out_data.T, index=index, columns=np.arange(1850, 2502))
-forcing_volcanic_out
-
-# %%
-mi = []
-for scenario in scenarios:
-    for config in valid_all:
-        ix = (
-            scen_mods[scenario], 
-            scenario, 
-            'World', 
-            'Climate Assessment|Effective Radiative Forcing|Anthropogenic|Ozone',
-            'W/m2',
-            config,
-            'fair-2.2.4',
-            '1.6.0-full',
-        )
-        mi.append(ix)
-
-index = pd.MultiIndex.from_tuples(mi, names=['model', 'scenario', 'region', 'variable', 'unit', 'ensemble_member', 'climate_model', 'calibration'])
-forcing_ozone_out_data = np.ones((652, 841*n_scen))*np.nan
-irow = 0
-for scenario in scenarios:
-    # for config in valid_all:
-    forcing_ozone_out_data[:, irow:irow+841] = f.forcing.sel(scenario=scenario, specie="Ozone", config=valid_all, timebounds=np.arange(1850, 2502))
-    irow = irow + 841
-
-forcing_ozone_out = pd.DataFrame(forcing_ozone_out_data.T, index=index, columns=np.arange(1850, 2502))
-forcing_ozone_out
-
-# %%
-forcing_out_data - forcing_natural_out_data - forcing_ozone_out_data - forcing_ghg_out_data - forcing_aerosols_out_data
-
-# %%
-mi = []
-for scenario in scenarios:
-    for config in valid_all:
-        ix = (
-            scen_mods[scenario], 
-            scenario, 
-            'World', 
-            'Climate Assessment|Effective Radiative Forcing|Anthropogenic|Other',
-            'W/m2',
-            config,
-            'fair-2.2.4',
-            '1.6.0-full',
-        )
-        mi.append(ix)
-
-index = pd.MultiIndex.from_tuples(mi, names=['model', 'scenario', 'region', 'variable', 'unit', 'ensemble_member', 'climate_model', 'calibration'])
-forcing_other_out_data = forcing_out_data - forcing_natural_out_data - forcing_ozone_out_data - forcing_ghg_out_data - forcing_aerosols_out_data
-
-forcing_other_out = pd.DataFrame(forcing_other_out_data.T, index=index, columns=np.arange(1850, 2502))
-forcing_other_out
-
-# %%
-f.species_configs["ozone_radiative_efficiency"].sel(specie="Equivalent effective stratospheric chlorine")
-
-# %%
-f.species_configs["baseline_concentration"].sel(specie="Equivalent effective stratospheric chlorine")
-
-# %%
-mi = []
-for scenario in scenarios:
-    for config in valid_all:
-        ix = (
-            scen_mods[scenario], 
-            scenario, 
-            'World', 
-            'Climate Assessment|Effective Radiative Forcing|Anthropogenic|Ozone|Stratospheric',
-            'W/m2',
-            config,
-            'fair-2.2.4',
-            '1.6.0-full',
-        )
-        mi.append(ix)
-
-index = pd.MultiIndex.from_tuples(mi, names=['model', 'scenario', 'region', 'variable', 'unit', 'ensemble_member', 'climate_model', 'calibration'])
-forcing_ozonestratospheric_out_data = np.ones((652, 841*n_scen))*np.nan
-irow = 0
-for scenario in scenarios:
-    # for config in valid_all:
-    forcing_ozonestratospheric_out_data[:, irow:irow+841] = (
-        f.concentration.sel(scenario=scenario, specie='Equivalent effective stratospheric chlorine', config=valid_all, timebounds=np.arange(1850, 2502)) -
-        f.species_configs["baseline_concentration"].sel(specie="Equivalent effective stratospheric chlorine")
-    ) * f.species_configs["ozone_radiative_efficiency"].sel(specie="Equivalent effective stratospheric chlorine")
-    irow = irow + 841
-
-forcing_ozonestratospheric_out = pd.DataFrame(forcing_ozonestratospheric_out_data.T, index=index, columns=np.arange(1850, 2502))
-forcing_ozonestratospheric_out
 
 # %%
 data_out = pd.concat(
@@ -674,15 +304,6 @@ data_out = pd.concat(
         temp_out, 
         toa_out,
         forcing_out, 
-        forcing_ghg_out, 
-        forcing_aerosols_out, 
-        forcing_natural_out, 
-        forcing_solar_out, 
-        forcing_volcanic_out, 
-        forcing_ozone_out,
-        forcing_other_out,
-        forcing_ozonestratospheric_out,
-        concentration_co2_out
     )
 )
 
@@ -755,7 +376,7 @@ f.override_defaults(
 )
 
 # %%
-fill(f.climate_configs['stochastic_run'], False)# = np.zeros(841, dtype=bool)
+fill(f.climate_configs['stochastic_run'], False)
 
 # %%
 initialise(f.concentration, f.species_configs["baseline_concentration"])
@@ -777,36 +398,9 @@ weights = xr.DataArray(
     dims=f.temperature.sel(layer=0).dims, 
     coords=f.temperature.sel(layer=0).coords
 )
-# output[..., ivolc] = (
-#     f.temperature.sel(layer=0) - f.temperature.sel(layer=0).weighted(weights).mean(dim="timebounds")
-# ).sel(scenario='ssp245', timebounds=np.arange(1850, 2102))
 temperature_baseline_1850_1900 = (
     f.temperature.sel(layer=0) - f.temperature.sel(layer=0).weighted(weights).mean(dim="timebounds")
 )
-
-# %%
-weights = np.zeros((752, n_scen, 841))
-weights[254, :, :] = 0.5
-weights[254:274, :, :] = 1
-weights[274, :, :] = 0.5
-weights = xr.DataArray(
-    weights, 
-    dims=f.temperature.sel(layer=0).dims, 
-    coords=f.temperature.sel(layer=0).coords
-)
-# output[..., ivolc] = (
-#     f.temperature.sel(layer=0) - f.temperature.sel(layer=0).weighted(weights).mean(dim="timebounds")
-# ).sel(scenario='ssp245', timebounds=np.arange(1850, 2102))
-temperature_baseline_2004_2023 = (
-    f.temperature.sel(layer=0) - f.temperature.sel(layer=0).weighted(weights).mean(dim="timebounds")
-) + 1.05
-
-# %%
-temperature_baseline_2004_2023
-
-# %%
-pl.plot(temperature_baseline_2004_2023.median(dim="config"))
-pl.plot(temperature_baseline_1850_1900.median(dim="config"))
 
 # %%
 pl.plot(temperature_baseline_1850_1900.median(dim="config"))
@@ -832,23 +426,6 @@ pl.plot(f.temperature.sel(layer=0, config=valid_all[0]))
 pl.plot(temperature_baseline_1850_1900.sel(scenario=scenarios[0]));
 
 # %%
-pl.plot(temperature_baseline_2004_2023.sel(scenario=scenarios[0]));
-
-# %%
-[f'Climate Assessment|Surface Temperature (GSAT)|ensemble member {config} [fair-2.2.4 cal-1.6.0]' for config in valid_all]
-
-# %%
-# index = pd.MultiIndex.from_product(
-#     [
-#         scenarios,
-#         ['World'],
-#         [f'Climate Assessment|Surface Temperature (GSAT)|ensemble member {config} [fair-2.2.4 cal-1.6.0]' for config in valid_all],
-#         ['K']
-#     ],
-#     names=["scenario", "region", "variable", "unit"]
-# )
-
-# %%
 mod_scens = future.loc[0::55, "model":"scenario"].values
 mod_scens
 
@@ -857,11 +434,6 @@ scen_mods = {mod_scen[1]:mod_scen[0] for mod_scen in mod_scens}
 
 # %%
 scen_mods
-
-# %% [markdown]
-# Fill in the data 
-#
-# The next few cells get repeated with the variables of interest
 
 # %%
 mi = []
@@ -875,26 +447,27 @@ for scenario in scenarios:
             'K',
             config,
             'fair-2.2.4',
-            '1.6.0-forced',
+            '1.6.0-full',
+            '1850-1900 mean zero',
         )
         mi.append(ix)
 
 # %%
-index = pd.MultiIndex.from_tuples(mi, names=['model', 'scenario', 'region', 'variable', 'unit', 'ensemble_member', 'climate_model', 'calibration'])
+index = pd.MultiIndex.from_tuples(mi, names=['model', 'scenario', 'region', 'variable', 'unit', 'ensemble_member', 'climate_model', 'calibration', 'baseline'])
 
 # %%
-temp_out_data = np.ones((652, 841*n_scen))*np.nan
+temp_out_data = np.ones((752, 841*n_scen))*np.nan
 irow = 0
 for scenario in scenarios:
     # for config in valid_all:
-    temp_out_data[:, irow:irow+841] = temperature_baseline_2004_2023.sel(scenario=scenario, config=valid_all, timebounds=np.arange(1850, 2502))
+    temp_out_data[:, irow:irow+841] = temperature_baseline_1850_1900.sel(scenario=scenario, config=valid_all)
     irow = irow + 841
 
 # %%
 temp_out_data
 
 # %%
-temp_out = pd.DataFrame(temp_out_data.T, index=index, columns=np.arange(1850, 2502))
+temp_out = pd.DataFrame(temp_out_data.T, index=index, columns=np.arange(1750, 2502))
 
 # %%
 temp_out
@@ -911,23 +484,24 @@ for scenario in scenarios:
             'W/m2',
             config,
             'fair-2.2.4',
-            '1.6.0-forced',
+            '1.6.0-full',
+            '1750 zero',
         )
         mi.append(ix)
 
 # %%
-index = pd.MultiIndex.from_tuples(mi, names=['model', 'scenario', 'region', 'variable', 'unit', 'ensemble_member', 'climate_model', 'calibration'])
+index = pd.MultiIndex.from_tuples(mi, names=['model', 'scenario', 'region', 'variable', 'unit', 'ensemble_member', 'climate_model', 'calibration', 'baseline'])
 
 # %%
-forcing_out_data = np.ones((652, 841*n_scen))*np.nan
+forcing_out_data = np.ones((752, 841*n_scen))*np.nan
 irow = 0
 for scenario in scenarios:
     # for config in valid_all:
-    forcing_out_data[:, irow:irow+841] = f.forcing_sum.sel(scenario=scenario, config=valid_all, timebounds=np.arange(1850, 2502))
+    forcing_out_data[:, irow:irow+841] = f.forcing_sum.sel(scenario=scenario, config=valid_all)
     irow = irow + 841
 
 # %%
-forcing_out = pd.DataFrame(forcing_out_data.T, index=index, columns=np.arange(1850, 2502))
+forcing_out = pd.DataFrame(forcing_out_data.T, index=index, columns=np.arange(1750, 2502))
 
 # %%
 forcing_out
@@ -945,326 +519,19 @@ for scenario in scenarios:
             config,
             'fair-2.2.4',
             '1.6.0-full',
+            '1750 zero',
         )
         mi.append(ix)
 
-index = pd.MultiIndex.from_tuples(mi, names=['model', 'scenario', 'region', 'variable', 'unit', 'ensemble_member', 'climate_model', 'calibration'])
-toa_out_data = np.ones((652, 841*n_scen))*np.nan
+index = pd.MultiIndex.from_tuples(mi, names=['model', 'scenario', 'region', 'variable', 'unit', 'ensemble_member', 'climate_model', 'calibration', 'baseline'])
+toa_out_data = np.ones((752, 841*n_scen))*np.nan
 irow = 0
 for scenario in scenarios:
     # for config in valid_all:
-    toa_out_data[:, irow:irow+841] = f.toa_imbalance.sel(scenario=scenario, config=valid_all, timebounds=np.arange(1850, 2502))
+    toa_out_data[:, irow:irow+841] = f.toa_imbalance.sel(scenario=scenario, config=valid_all, timebounds=np.arange(1750, 2502))
     irow = irow + 841
-toa_out = pd.DataFrame(toa_out_data.T, index=index, columns=np.arange(1850, 2502))
+toa_out = pd.DataFrame(toa_out_data.T, index=index, columns=np.arange(1750, 2502))
 toa_out
-
-# %%
-greenhouse_gases = [
-    'CO2',
-    'CH4',
-    'N2O',
-    'Sulfur',
-    'BC',
-    'OC',
-    'NH3',
-    'NOx',
-    'VOC',
-    'CO',
-    'CFC-11',
-    'CFC-12',
-    'CFC-113',
-    'CFC-114',
-    'CFC-115',
-    'HCFC-22',
-    'HCFC-141b',
-    'HCFC-142b',
-    'CCl4',
-    'CHCl3',
-    'CH2Cl2',
-    'CH3Cl',
-    'CH3CCl3',
-    'CH3Br',
-    'Halon-1211',
-    'Halon-1301',
-    'Halon-2402',
-    'CF4',
-    'C2F6',
-    'C3F8',
-    'c-C4F8',
-    'C4F10',
-    'C5F12',
-    'C6F14',
-    'C7F16',
-    'C8F18',
-    'NF3',
-    'SF6',
-    'SO2F2',
-    'HFC-125',
-    'HFC-134a',
-    'HFC-143a',
-    'HFC-152a',
-    'HFC-227ea',
-    'HFC-23',
-    'HFC-236fa',
-    'HFC-245fa',
-    'HFC-32',
-    'HFC-365mfc',
-    'HFC-4310mee',
-]
-
-# %%
-mi = []
-for scenario in scenarios:
-    for config in valid_all:
-        ix = (
-            scen_mods[scenario], 
-            scenario, 
-            'World', 
-            'Climate Assessment|Effective Radiative Forcing|Anthropogenic|Greenhouse Gases',
-            'W/m2',
-            config,
-            'fair-2.2.4',
-            '1.6.0-forced',
-        )
-        mi.append(ix)
-
-index = pd.MultiIndex.from_tuples(mi, names=['model', 'scenario', 'region', 'variable', 'unit', 'ensemble_member', 'climate_model', 'calibration'])
-forcing_ghg_out_data = np.ones((652, 841*n_scen))*np.nan
-irow = 0
-for scenario in scenarios:
-    # for config in valid_all:
-    forcing_ghg_out_data[:, irow:irow+841] = f.forcing.sel(scenario=scenario, specie=greenhouse_gases, config=valid_all, timebounds=np.arange(1850, 2502)).sum(dim='specie')
-    irow = irow + 841
-
-# %%
-forcing_ghg_out = pd.DataFrame(forcing_ghg_out_data.T, index=index, columns=np.arange(1850, 2502))
-forcing_ghg_out
-
-# %%
-aerosols = [
-    'Aerosol-radiation interactions',
-    'Aerosol-cloud interactions'
-]
-
-# %%
-mi = []
-for scenario in scenarios:
-    for config in valid_all:
-        ix = (
-            scen_mods[scenario], 
-            scenario, 
-            'World', 
-            'Climate Assessment|Effective Radiative Forcing|Antropogenic|Aerosols',
-            'W/m2',
-            config,
-            'fair-2.2.4',
-            '1.6.0-forced',
-        )
-        mi.append(ix)
-
-index = pd.MultiIndex.from_tuples(mi, names=['model', 'scenario', 'region', 'variable', 'unit', 'ensemble_member', 'climate_model', 'calibration'])
-forcing_aerosols_out_data = np.ones((652, 841*n_scen))*np.nan
-irow = 0
-for scenario in scenarios:
-    # for config in valid_all:
-    forcing_aerosols_out_data[:, irow:irow+841] = f.forcing.sel(scenario=scenario, specie=aerosols, config=valid_all, timebounds=np.arange(1850, 2502)).sum(dim='specie')
-    irow = irow + 841
-
-forcing_aerosols_out = pd.DataFrame(forcing_aerosols_out_data.T, index=index, columns=np.arange(1850, 2502))
-forcing_aerosols_out
-
-# %%
-natural = [
-    'Solar',
-    'Volcanic'
-]
-
-# %%
-mi = []
-for scenario in scenarios:
-    for config in valid_all:
-        ix = (
-            scen_mods[scenario], 
-            scenario, 
-            'World', 
-            'Climate Assessment|Effective Radiative Forcing|Natural',
-            'W/m2',
-            config,
-            'fair-2.2.4',
-            '1.6.0-forced',
-        )
-        mi.append(ix)
-
-index = pd.MultiIndex.from_tuples(mi, names=['model', 'scenario', 'region', 'variable', 'unit', 'ensemble_member', 'climate_model', 'calibration'])
-forcing_natural_out_data = np.ones((652, 841*n_scen))*np.nan
-irow = 0
-for scenario in scenarios:
-    # for config in valid_all:
-    forcing_natural_out_data[:, irow:irow+841] = f.forcing.sel(scenario=scenario, specie=natural, config=valid_all, timebounds=np.arange(1850, 2502)).sum(dim='specie')
-    irow = irow + 841
-
-forcing_natural_out = pd.DataFrame(forcing_natural_out_data.T, index=index, columns=np.arange(1850, 2502))
-forcing_natural_out
-
-# %%
-mi = []
-for scenario in scenarios:
-    for config in valid_all:
-        ix = (
-            scen_mods[scenario], 
-            scenario, 
-            'World', 
-            'Climate Assessment|Concentration|CO2',
-            'ppm',
-            config,
-            'fair-2.2.4',
-            '1.6.0-forced',
-        )
-        mi.append(ix)
-
-index = pd.MultiIndex.from_tuples(mi, names=['model', 'scenario', 'region', 'variable', 'unit', 'ensemble_member', 'climate_model', 'calibration'])
-concentration_co2_out_data = np.ones((652, 841*n_scen))*np.nan
-irow = 0
-for scenario in scenarios:
-    # for config in valid_all:
-    concentration_co2_out_data[:, irow:irow+841] = f.concentration.sel(scenario=scenario, specie='CO2', config=valid_all, timebounds=np.arange(1850, 2502))
-    irow = irow + 841
-
-concentration_co2_out = pd.DataFrame(concentration_co2_out_data.T, index=index, columns=np.arange(1850, 2502))
-concentration_co2_out
-
-# %%
-mi = []
-for scenario in scenarios:
-    for config in valid_all:
-        ix = (
-            scen_mods[scenario], 
-            scenario, 
-            'World', 
-            'Climate Assessment|Effective Radiative Forcing|Natural|Solar',
-            'W/m2',
-            config,
-            'fair-2.2.4',
-            '1.6.0-full',
-        )
-        mi.append(ix)
-
-index = pd.MultiIndex.from_tuples(mi, names=['model', 'scenario', 'region', 'variable', 'unit', 'ensemble_member', 'climate_model', 'calibration'])
-forcing_solar_out_data = np.ones((652, 841*n_scen))*np.nan
-irow = 0
-for scenario in scenarios:
-    # for config in valid_all:
-    forcing_solar_out_data[:, irow:irow+841] = f.forcing.sel(scenario=scenario, specie="Solar", config=valid_all, timebounds=np.arange(1850, 2502))
-    irow = irow + 841
-
-forcing_solar_out = pd.DataFrame(forcing_solar_out_data.T, index=index, columns=np.arange(1850, 2502))
-forcing_solar_out
-
-# %%
-mi = []
-for scenario in scenarios:
-    for config in valid_all:
-        ix = (
-            scen_mods[scenario], 
-            scenario, 
-            'World', 
-            'Climate Assessment|Effective Radiative Forcing|Natural|Volcanic',
-            'W/m2',
-            config,
-            'fair-2.2.4',
-            '1.6.0-full',
-        )
-        mi.append(ix)
-
-index = pd.MultiIndex.from_tuples(mi, names=['model', 'scenario', 'region', 'variable', 'unit', 'ensemble_member', 'climate_model', 'calibration'])
-forcing_volcanic_out_data = np.ones((652, 841*n_scen))*np.nan
-irow = 0
-for scenario in scenarios:
-    # for config in valid_all:
-    forcing_volcanic_out_data[:, irow:irow+841] = f.forcing.sel(scenario=scenario, specie="Volcanic", config=valid_all, timebounds=np.arange(1850, 2502))
-    irow = irow + 841
-
-forcing_volcanic_out = pd.DataFrame(forcing_volcanic_out_data.T, index=index, columns=np.arange(1850, 2502))
-forcing_volcanic_out
-
-# %%
-mi = []
-for scenario in scenarios:
-    for config in valid_all:
-        ix = (
-            scen_mods[scenario], 
-            scenario, 
-            'World', 
-            'Climate Assessment|Effective Radiative Forcing|Anthropogenic|Ozone',
-            'W/m2',
-            config,
-            'fair-2.2.4',
-            '1.6.0-full',
-        )
-        mi.append(ix)
-
-index = pd.MultiIndex.from_tuples(mi, names=['model', 'scenario', 'region', 'variable', 'unit', 'ensemble_member', 'climate_model', 'calibration'])
-forcing_ozone_out_data = np.ones((652, 841*n_scen))*np.nan
-irow = 0
-for scenario in scenarios:
-    # for config in valid_all:
-    forcing_ozone_out_data[:, irow:irow+841] = f.forcing.sel(scenario=scenario, specie="Ozone", config=valid_all, timebounds=np.arange(1850, 2502))
-    irow = irow + 841
-
-forcing_ozone_out = pd.DataFrame(forcing_ozone_out_data.T, index=index, columns=np.arange(1850, 2502))
-forcing_ozone_out
-
-# %%
-mi = []
-for scenario in scenarios:
-    for config in valid_all:
-        ix = (
-            scen_mods[scenario], 
-            scenario, 
-            'World', 
-            'Climate Assessment|Effective Radiative Forcing|Anthropogenic|Other',
-            'W/m2',
-            config,
-            'fair-2.2.4',
-            '1.6.0-full',
-        )
-        mi.append(ix)
-
-index = pd.MultiIndex.from_tuples(mi, names=['model', 'scenario', 'region', 'variable', 'unit', 'ensemble_member', 'climate_model', 'calibration'])
-forcing_other_out_data = forcing_out_data - forcing_natural_out_data - forcing_ozone_out_data - forcing_ghg_out_data - forcing_aerosols_out_data
-
-forcing_other_out = pd.DataFrame(forcing_other_out_data.T, index=index, columns=np.arange(1850, 2502))
-forcing_other_out
-
-# %%
-mi = []
-for scenario in scenarios:
-    for config in valid_all:
-        ix = (
-            scen_mods[scenario], 
-            scenario, 
-            'World', 
-            'Climate Assessment|Effective Radiative Forcing|Anthropogenic|Ozone|Stratospheric',
-            'W/m2',
-            config,
-            'fair-2.2.4',
-            '1.6.0-full',
-        )
-        mi.append(ix)
-
-index = pd.MultiIndex.from_tuples(mi, names=['model', 'scenario', 'region', 'variable', 'unit', 'ensemble_member', 'climate_model', 'calibration'])
-forcing_ozonestratospheric_out_data = np.ones((652, 841*n_scen))*np.nan
-irow = 0
-for scenario in scenarios:
-    # for config in valid_all:
-    forcing_ozonestratospheric_out_data[:, irow:irow+841] = (
-        f.concentration.sel(scenario=scenario, specie='Equivalent effective stratospheric chlorine', config=valid_all, timebounds=np.arange(1850, 2502)) -
-        f.species_configs["baseline_concentration"].sel(specie="Equivalent effective stratospheric chlorine")
-    ) * f.species_configs["ozone_radiative_efficiency"].sel(specie="Equivalent effective stratospheric chlorine")
-    irow = irow + 841
-
-forcing_ozonestratospheric_out = pd.DataFrame(forcing_ozonestratospheric_out_data.T, index=index, columns=np.arange(1850, 2502))
-forcing_ozonestratospheric_out
 
 # %%
 data_out = pd.concat(
@@ -1272,15 +539,6 @@ data_out = pd.concat(
         temp_out, 
         toa_out,
         forcing_out, 
-        forcing_ghg_out, 
-        forcing_aerosols_out, 
-        forcing_natural_out, 
-        forcing_solar_out, 
-        forcing_volcanic_out, 
-        forcing_ozone_out,
-        forcing_other_out,
-        forcing_ozonestratospheric_out,
-        concentration_co2_out
     )
 )
 

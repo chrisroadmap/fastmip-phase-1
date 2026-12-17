@@ -2,4 +2,4 @@
 Produce fair scenarios for fastmip phase 1
 
 
-Get scenarios from https://zenodo.org/records/18497404 and save in `data/emissions`
+Emissions file is from Marit Sandstad, sent personal communication, 25 March 2026.
